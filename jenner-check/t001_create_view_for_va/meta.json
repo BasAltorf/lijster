@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_create_view_for_va",
+  "source_file": "sas programs/Create View for VA.sas",
+  "source_blob_sha": "d5ac1910194fc54cffb4943b99e901ff7ca94cf2",
+  "source_commit": "17b92846abca6c490767c57325b04dba0bf53d5f",
+  "notes": "Builds the DATA step view over the p1_t.csv telemetry file and prints it. The FTP fileref and AutoLoad libname are replaced by a generated 12-row mock CSV and a WORK-backed libname; the DESCRIBE statements are left out."
+}

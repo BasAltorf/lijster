@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_macro_importftpfiles",
+  "source_file": "sas programs/Read FTP Dir.sas",
+  "source_blob_sha": "bca6bc7075f14fb91444d53fa2df9c50beebe0fd",
+  "source_commit": "17b92846abca6c490767c57325b04dba0bf53d5f",
+  "notes": "Runs the importFTPfiles macro through the call execute loop over a mock directory listing. FTP filerefs are replaced by generated temp files; macro body otherwise unchanged."
+}
