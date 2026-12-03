@@ -1,0 +1,277 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock p1_t.csv, same layout the Pi writes, so the FTP source can be read locally */
+5          filename p1_t temp;
+NOTE: Fileref P1_T assigned to temp file.
+6          data _null_;
+7             file p1_t;
+8             put "sensor_id,period,temperatuur,power,power_max,electricity_low,electricity_low_usage,electricity_normal,electricity_normal_usage,tariff,gas,gas_usage";
+9             put "I,N,1,1700000000,19.0,300,900,1000.5,12.25,2000.1,40.75,2,5000.3,0.0";
+10            put "I,N,2,1700010800,19.3,310,900,1001.5,13.25,2003.1,41.75,1,5001.3,0.1";
+11            put "I,N,1,1700021600,19.6,320,900,1002.5,14.25,2006.1,42.75,2,5002.3,0.2";
+12            put "I,N,2,1700032400,19.9,330,900,1003.5,15.25,2009.1,43.75,1,5003.3,0.3";
+13            put "I,N,1,1700043200,20.2,340,900,1004.5,16.25,2012.1,44.75,2,5004.3,0.4";
+14            put "I,N,2,1700054000,20.5,350,900,1005.5,17.25,2015.1,45.75,1,5005.3,0.5";
+15            put "I,N,1,1700064800,20.8,360,900,1006.5,18.25,2018.1,46.75,2,5006.3,0.6";
+16            put "I,N,2,1700075600,21.1,370,900,1007.5,19.25,2021.1,47.75,1,5007.3,0.7";
+17            put "I,N,1,1700086400,21.4,380,900,1008.5,20.25,2024.1,48.75,2,5008.3,0.8";
+18            put "I,N,2,1700097200,21.7,390,900,1009.5,21.25,2027.1,49.75,1,5009.3,0.9";
+19            put "I,N,1,1700108000,22.0,400,900,1010.5,22.25,2030.1,50.75,2,5010.3,1.0";
+20            put "I,N,2,1700118800,22.3,410,900,1011.5,23.25,2033.1,51.75,1,5011.3,1.1";
+21         run;
+NOTE: DATA _null_
+
+NOTE: Writing to fileref p1_t (/tmp/work/r_fe5f4d178e6348ec8163625e1a2358a5/work/a62c32b1-6b39-4f64-9324-cb28044500a0/jenner_temp_P1_T_af5c497066e04b0aa200eefa9f5f4390.tmp)
+
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+22
+23         libname autol "%sysfunc(pathname(work))";
+NOTE: Library AUTOL assigned path=/tmp/work/r_fe5f4d178e6348ec8163625e1a2358a5/work/a62c32b1-6b39-4f64-9324-cb28044500a0.
+24
+25         /* mock FTP directory listing */
+26         filename dirlist temp;
+NOTE: Fileref DIRLIST assigned to temp file.
+27         data _null_;
+28            file dirlist;
+29            put "p1_t_20231114.csv";
+30            put "p1_t_20231115.csv";
+31            put "other_file.txt";
+32         run;
+NOTE: DATA _null_
+
+NOTE: Writing to fileref dirlist (/tmp/work/r_fe5f4d178e6348ec8163625e1a2358a5/work/a62c32b1-6b39-4f64-9324-cb28044500a0/jenner_temp_DIRLIST_8aa5f3741ada413790fd9981e7d24d23.tmp)
+
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+33
+34         %MACRO importFTPfiles (currentfile=);
+35
+36         /* p1_t is assigned to the local mock file defined above instead of the FTP host */
+37
+38
+39
+40
+41         data work.currentfile (drop= opcode state period weekday time);
+42
+43            infile p1_t dsd dlm=',' firstobs=2
+44         /*obs=3     */
+45         MISSOVER
+46         lrecl=32767
+47         ;
+48
+49            informat electricity_low electricity_low_usage  power power_max
+50               electricity_normal electricity_normal_usage gas gas_usage 13.6;
+51            format Period date E8601DZ25.3 time time5.
+52               electricity_low electricity_low_usage   power power_max
+53               electricity_normal electricity_normal_usage gas gas_usage 13.6 thermostaat temperatuur 5.1;
+54
+55            input
+56            opcode $ state $ sensor_id period temperatuur power power_max
+57            electricity_low electricity_low_usage electricity_normal electricity_normal_usage tariff gas gas_usage;
+58            date=TZONEU2S(Period+315619200);
+59            weekday = Weekday(Datepart(date));
+60            time= Timepart(date);
+61            if weekday = 1  then
+62            do;
+63               if '00:00't <= time <  '08:00't then thermostaat=15;   else
+64         /*      if '08:00't <= time <  '08:00't then thermostaat=18.5; else*/
+65               if '08:00't <= time <  '19:30't then thermostaat=19;   else
+66               if '19:30't <= time <  '21:10't then thermostaat=20;   else
+67               if '21:10't <= time <= '23:59't then thermostaat=15;
+68            end;
+69            else if weekday in (2,3,4,5,6) then
+70            do;
+71               if '00:00't <= time <  '07:00't then thermostaat=15;   else
+72               if '07:00't <= time <  '08:00't then thermostaat=18.5; else
+73               if '08:00't <= time <  '19:30't then thermostaat=19;   else
+74               if '19:30't <= time <  '21:10't then thermostaat=20;   else
+75               if '21:10't <= time <= '23:59't then thermostaat=15;
+76            end;
+77            else if weekday =7 then
+78            do;
+79               if '00:00't <= time <  '07:30't then thermostaat=15;   else
+80               if '07:30't <= time <  '08:00't then thermostaat=18.5; else
+81               if '08:00't <= time <  '19:30't then thermostaat=19;   else
+82               if '19:30't <= time <  '21:10't then thermostaat=20;   else
+83               if '21:10't <= time <= '23:59:59't then thermostaat=15;
+84            end;
+85         run;
+86
+87         PROC APPEND base=autol.p1_t  data=currentfile FORCE;
+88         RUN;
+89         %MEND importFTPfiles;
+90
+91         /* Pull listing of files, filtered and run through macro */
+92         data dirlist;
+93           infile dirlist length=reclen;
+94           input fname $varying200. reclen;
+95           if upcase(fname)=: 'P1_T';
+96         /* execute macro while sending each file name sequentially to the macro */
+97           call execute('%importFTPfiles(currentfile='||fname||')');
+98         run;
+1         +
+2         +
+3         +
+4         +
+5         +
+6         +
+7         +
+8         +data work.currentfile (drop= opcode state period weekday time);
+9         +
+10        +   infile p1_t dsd dlm=',' firstobs=2
+11        +
+12        +MISSOVER
+13        +lrecl=32767
+14        +;
+15        +
+16        +   informat electricity_low electricity_low_usage  power power_max
+17        +      electricity_normal electricity_normal_usage gas gas_usage 13.6;
+18        +   format Period date E8601DZ25.3 time time5.
+19        +      electricity_low electricity_low_usage   power power_max
+20        +      electricity_normal electricity_normal_usage gas gas_usage 13.6 thermostaat temperatuur 5.1;
+21        +
+22        +   input
+23        +   opcode $ state $ sensor_id period temperatuur power power_max
+24        +   electricity_low electricity_low_usage electricity_normal electricity_normal_usage tariff gas gas_usage;
+25        +   date=TZONEU2S(Period+315619200);
+26        +   weekday = Weekday(Datepart(date));
+27        +   time= Timepart(date);
+28        +   if weekday = 1  then
+29        +   do;
+30        +      if '00:00't <= time <  '08:00't then thermostaat=15;   else
+31        +
+32        +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+33        +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+34        +      if '21:10't <= time <= '23:59't then thermostaat=15;
+35        +   end;
+36        +   else if weekday in (2,3,4,5,6) then
+37        +   do;
+38        +      if '00:00't <= time <  '07:00't then thermostaat=15;   else
+39        +      if '07:00't <= time <  '08:00't then thermostaat=18.5; else
+40        +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+41        +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+42        +      if '21:10't <= time <= '23:59't then thermostaat=15;
+43        +   end;
+44        +   else if weekday =7 then
+45        +   do;
+46        +      if '00:00't <= time <  '07:30't then thermostaat=15;   else
+47        +      if '07:30't <= time <  '08:00't then thermostaat=18.5; else
+48        +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+49        +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+50        +      if '21:10't <= time <= '23:59:59't then thermostaat=15;
+51        +   end;
+52        +run;
+53        +
+54        +PROC APPEND base=autol.p1_t  data=currentfile FORCE;
+55        +RUN;
+56        +
+57        +
+58        +
+59        +
+60        +
+61        +
+62        +
+63        +
+64        +data work.currentfile (drop= opcode state period weekday time);
+65        +
+66        +   infile p1_t dsd dlm=',' firstobs=2
+67        +
+68        +MISSOVER
+69        +lrecl=32767
+70        +;
+71        +
+72        +   informat electricity_low electricity_low_usage  power power_max
+73        +      electricity_normal electricity_normal_usage gas gas_usage 13.6;
+74        +   format Period date E8601DZ25.3 time time5.
+75        +      electricity_low electricity_low_usage   power power_max
+76        +      electricity_normal electricity_normal_usage gas gas_usage 13.6 thermostaat temperatuur 5.1;
+77        +
+78        +   input
+79        +   opcode $ state $ sensor_id period temperatuur power power_max
+80        +   electricity_low electricity_low_usage electricity_normal electricity_normal_usage tariff gas gas_usage;
+81        +   date=TZONEU2S(Period+315619200);
+82        +   weekday = Weekday(Datepart(date));
+83        +   time= Timepart(date);
+84        +   if weekday = 1  then
+85        +   do;
+86        +      if '00:00't <= time <  '08:00't then thermostaat=15;   else
+87        +
+88        +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+89        +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+90        +      if '21:10't <= time <= '23:59't then thermostaat=15;
+91        +   end;
+92        +   else if weekday in (2,3,4,5,6) then
+93        +   do;
+94        +      if '00:00't <= time <  '07:00't then thermostaat=15;   else
+95        +      if '07:00't <= time <  '08:00't then thermostaat=18.5; else
+96        +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+97        +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+98        +      if '21:10't <= time <= '23:59't then thermostaat=15;
+99        +   end;
+100       +   else if weekday =7 then
+101       +   do;
+102       +      if '00:00't <= time <  '07:30't then thermostaat=15;   else
+103       +      if '07:30't <= time <  '08:00't then thermostaat=18.5; else
+104       +      if '08:00't <= time <  '19:30't then thermostaat=19;   else
+105       +      if '19:30't <= time <  '21:10't then thermostaat=20;   else
+106       +      if '21:10't <= time <= '23:59:59't then thermostaat=15;
+107       +   end;
+108       +run;
+109       +
+110       +PROC APPEND base=autol.p1_t  data=currentfile FORCE;
+111       +RUN;
+NOTE: DATA WORK.DIRLIST
+
+NOTE: Reading from fileref dirlist (work/a62c32b1-6b39-4f64-9324-cb28044500a0/jenner_temp_DIRLIST_8aa5f3741ada413790fd9981e7d24d23.tmp)
+
+NOTE: 3 records were read from the infile DIRLIST.
+NOTE: The data set WORK.DIRLIST has 2 observations and 1 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA WORK.CURRENTFILE
+
+NOTE: Reading from fileref p1_t (work/a62c32b1-6b39-4f64-9324-cb28044500a0/jenner_temp_P1_T_af5c497066e04b0aa200eefa9f5f4390.tmp)
+
+NOTE: 12 records were read from the infile P1_T.
+NOTE: The data set WORK.CURRENTFILE has 12 observations and 13 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC APPEND base=AUTOL.P1_T data=WORK.CURRENTFILE
+
+NOTE: Appending WORK.CURRENTFILE to AUTOL.P1_T.
+NOTE: BASE data set does not exist. DATA file is being copied to BASE file.
+NOTE: There were 12 observations read from the data set WORK.CURRENTFILE.
+NOTE: The data set AUTOL.P1_T has 12 observations and 13 variables.
+NOTE: DATA WORK.CURRENTFILE
+
+NOTE: Reading from fileref p1_t (work/a62c32b1-6b39-4f64-9324-cb28044500a0/jenner_temp_P1_T_af5c497066e04b0aa200eefa9f5f4390.tmp)
+
+NOTE: 12 records were read from the infile P1_T.
+NOTE: The data set WORK.CURRENTFILE has 12 observations and 13 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC APPEND base=AUTOL.P1_T data=WORK.CURRENTFILE
+
+NOTE: Appending WORK.CURRENTFILE to AUTOL.P1_T.
+NOTE: There were 12 observations read from the data set WORK.CURRENTFILE.
+NOTE: 12 observations added.
+NOTE: The data set AUTOL.P1_T has 24 observations and 13 variables.
+99
+100        proc print data=autol.p1_t(obs=5);
+101        run;
+NOTE: PROC PRINT data=AUTOL.P1_T
+
+NOTE: PROC PRINT completed: 5 observations printed, 13 variables
+
+NOTE: There were 5 observations read from the data set AUTOL.P1_T.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds

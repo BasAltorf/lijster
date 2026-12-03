@@ -1,0 +1,21 @@
+{
+  "_captured_at": "2026-12-03T04:36:40.794414Z",
+  "_captured_run_id": "r_a8c046e8adf3482eaee3cec7541a2a45",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: DATA step view saved: autol.p1_t",
+    "NOTE: 12 records were read from the infile P1_T.",
+    "NOTE: PROC PRINT completed: 12 observations printed, 15 variables"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": [
+      "File AUTOL.P1_T.VIEW does not exist."
+    ]
+  }
+}

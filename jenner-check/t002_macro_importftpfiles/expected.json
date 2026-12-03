@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-03T04:36:41.544619Z",
+  "_captured_run_id": "r_fe5f4d178e6348ec8163625e1a2358a5",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: 3 records were read from the infile DIRLIST.",
+    "NOTE: The data set WORK.DIRLIST has 2 observations and 1 variables.",
+    "NOTE: 12 records were read from the infile P1_T.",
+    "NOTE: The data set WORK.CURRENTFILE has 12 observations and 13 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
